@@ -1,0 +1,22 @@
+pass  bits 3: eight vectors
+pass  sub 4: 16 subsets, smallest first
+pass  A1 thresholds: VC 1
+pass  A1 intervals: 16 traces, VC 2
+pass  A2 intervals: standard = shattered
+pass  A2 unit on the square: 14 traces, 14 standard, 15 shattered
+pass  A2 fifty random classes: |std|=|F|, std inside sh
+pass  A3 translation: same shattered sets
+pass  A3 Hamming code: 16 words, VC 4, 92 shattered
+pass  B1 unit on the cube: 104 traces, VC 4
+pass  B1 net on the square: all 16, VC 4
+pass  B1 XOR: the net has it, the unit does not
+pass  B1 net on the cube: 254 traces, VC 7
+pass  B1 net on the cube: what it misses is parity
+pass  B2 sine: all 256 labellings of 8 points
+pass  B3 sauer[5;2] = 16
+pass  C1 cover: 8 points, 3 features = 58
+pass  C1 fluke: one half at m=2d
+pass  C2 fit: shatters 2k points
+pass  C2 fit: alternating 5 points beat k=2
+C2 in-sample hit rate, 250 coin flips, k=1 2 5 10 25 50: 0.57728 0.61396 0.67592 0.7432 0.8484 0.94512
+C3 days for P(gap>0.1)<=0.05, VC 1 3 11: 12000 29000 97000

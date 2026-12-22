@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shattering — VC Theory in q/KDB+</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,500;1,600&family=Schibsted+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one sheet with wide margins. Overview (diagram + tables) → Run it (two columns) → Benchmarks → Labs (notes left, commands right) → Production → References */
+:root{
+  --bg:#eceff3; --sheet:#ffffff; --fg:#18212b; --muted:#5f6c7a; --line:#dfe4ea;
+  --accent:#1d5c9e; --s0:#1d5c9e; --s1:#9a3a8a; --sh:#18808a; --sig:#b5651d;
+  --s0-bg:#eef4fb; --s1-bg:#f8eef6; --code-bg:#f2f5f8; --ok:#1e7a4c; --ok-bg:#e3f3ea; --bad:#b3261e; --bad-bg:#fbe9e7;
+  --display:"EB Garamond","Hoefler Text",Baskerville,Georgia,serif;
+  --sans:"Schibsted Grotesk",-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1319; --sheet:#161d26; --fg:#e3e8ee; --muted:#93a0b0; --line:#28323e;
+  --accent:#7aaeea; --s0:#7aaeea; --s1:#d88bcb; --sh:#5cc4cc; --sig:#e3a15e;
+  --s0-bg:#18263a; --s1-bg:#2a1b29; --code-bg:#10161d; --ok:#5ccf95; --ok-bg:#163326; --bad:#f2867c; --bad-bg:#3a1c1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --sheet:#161d26; --fg:#e3e8ee; --muted:#93a0b0; --line:#28323e;
+  --accent:#7aaeea; --s0:#7aaeea; --s1:#d88bcb; --sh:#5cc4cc; --sig:#e3a15e;
+  --s0-bg:#18263a; --s1-bg:#2a1b29; --code-bg:#10161d; --ok:#5ccf95; --ok-bg:#163326; --bad:#f2867c; --bad-bg:#3a1c1a; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+.sheet{max-width:1080px;margin:0 auto;background:var(--sheet);border:1px solid var(--line);border-radius:4px;
+  padding:48px 60px 44px;display:flex;flex-direction:column;gap:34px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-family:var(--display);font-style:italic;font-weight:600;font-size:60px;line-height:1;margin:0;letter-spacing:-.01em}
+.meta{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.abstract{font-family:var(--display);font-size:18px;line-height:1.5;max-width:74ch;margin:-12px 0 0}
+.part{display:flex;flex-direction:column;gap:18px}
+.part>h2{font-family:var(--display);font-style:italic;font-weight:600;font-size:30px;margin:0;border-bottom:1px solid var(--line);padding-bottom:6px;text-wrap:balance}
+h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:22px;margin:0;display:flex;gap:10px;align-items:baseline}
+h3 .n{font-family:var(--mono);font-style:normal;font-size:12px;font-weight:500;color:var(--accent);letter-spacing:.04em}
+p{margin:0;color:var(--muted)}
+p.lead{color:var(--fg);max-width:78ch}
+b{color:var(--fg);font-weight:600}
+code{font-family:var(--mono);font-size:.86em}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px}
+.col,.step{display:flex;flex-direction:column;gap:10px;min-width:0}
+.col{gap:24px}
+.code{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:4px;min-width:0}
+.code pre{margin:0;padding:10px 64px 10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:1.65}
+.code pre.tall{max-height:360px}
+.code button{position:absolute;top:6px;right:6px;font:500 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;
+  background:var(--sheet);color:var(--accent);border:1px solid var(--line);border-radius:3px;padding:2px 7px;cursor:pointer}
+.code button:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+.c{color:var(--muted)}
+tr.expl td{background:color-mix(in srgb,var(--s1) 10%,transparent)}
+.charts .fig svg{min-width:300px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:22px 32px;margin:12px 0}.charts figure{margin:0;min-width:0}
+.code .k{color:var(--s0);font-weight:600}.code .y{color:var(--s1)}.code .s{color:var(--ok)}.code .d{color:var(--sig)}.code .z{color:var(--sh)}.code .p{color:var(--muted)}
+details summary{cursor:pointer;color:var(--accent);font-size:12.5px;font-weight:500}
+details[open] summary{margin-bottom:8px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--accent)}
+figure{margin:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.fig{overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:720px;height:auto;color:var(--fg)}
+.fig svg.strip{min-width:480px}
+.fig svg.card{min-width:420px}
+figcaption{font-size:12.5px;color:var(--muted);max-width:90ch}
+.shard-note{background:var(--s0-bg);border-left:3px solid var(--s0);padding:14px 18px;display:flex;flex-direction:column;gap:6px;border-radius:0 4px 4px 0}
+.shard-note p{color:var(--fg)}
+.lab{display:grid;grid-template-columns:300px 1fr;gap:16px 36px;padding-top:20px;border-top:1px solid var(--line)}
+.lab:first-of-type{border-top:0;padding-top:0}
+.notes{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cmds{display:flex;flex-direction:column;gap:10px;min-width:0}
+.where{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.where .tag{text-transform:none;letter-spacing:0;padding:1px 6px}
+.notice{font-size:13px;color:var(--fg);border-left:2px solid var(--ok);padding-left:10px}
+.warn{font-size:13px;color:var(--fg);border-left:2px solid var(--sig);padding-left:10px}
+ol.seq{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--fg);font-size:13px}
+ol.seq li::marker{font-family:var(--mono);color:var(--accent);font-size:11px}
+.span{grid-column:1/-1}
+.tree td{white-space:normal}
+.tree td:first-child{font-family:var(--mono);font-size:12px;white-space:nowrap;color:var(--fg)}
+.tree td .g{color:var(--muted)}
+.tag{font-family:var(--mono);font-size:11px;font-weight:500;padding:2px 6px;text-align:center;border-radius:3px;height:fit-content;border:1px solid currentColor}
+.t0{color:var(--s0)} .t1{color:var(--s1)} .tsh{color:var(--sh)} .tsig{color:var(--sig)} .tany{color:var(--muted)}
+.tradeoffs{display:flex;flex-direction:column;gap:12px}
+.tradeoffs h4{font-family:var(--display);font-style:italic;font-weight:600;font-size:19px;margin:0}
+.tradeoffs ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--fg)}
+.tradeoffs li span{display:block;color:var(--muted);font-size:12.5px}
+.to-good,.to-bad{gap:10px!important;padding:14px 18px;border-radius:4px}
+.notes a{color:var(--accent)}
+.beyond td{white-space:normal;min-width:120px}
+.beyond td:first-child{font-weight:600;white-space:nowrap;min-width:0}
+.chip{font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:9px}
+.chip.yes{background:var(--ok-bg);color:var(--ok)} .chip.no{background:var(--code-bg);color:var(--muted);border:1px solid var(--line)}
+.logmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.logmodes>div{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.logmodes h4{margin:0;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:500;letter-spacing:.04em}
+.logmodes pre{margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--fg);overflow-x:auto}
+.logmodes p{font-size:12px}
+.step .lead a,.notes a{color:var(--accent)}
+@media (max-width:860px){.logmodes{grid-template-columns:1fr}}
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 28px;border:1px solid var(--line);border-radius:4px;padding:18px 22px;background:var(--code-bg)}
+.toc h4{margin:0 0 6px;font-family:var(--display);font-style:italic;font-weight:600;font-size:18px}
+.toc h4 a{color:var(--fg);text-decoration:none}
+.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.toc li a{color:var(--muted);text-decoration:none;font-size:12.5px;display:flex;gap:8px;line-height:1.4}
+.toc li a:hover,.toc li a:focus-visible{color:var(--accent);text-decoration:underline}
+.toc .tn{font-family:var(--mono);font-size:11px;color:var(--accent);min-width:22px;flex:none;padding-top:1px}
+[id]{scroll-margin-top:16px}
+@media (max-width:860px){.toc{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.toc{grid-template-columns:1fr}}
+:root{--s0-strong:#1d5c9e;--sig-strong:#9c5414;--sh-strong:#146d76;--ok-strong:#1e7a4c;--bad-strong:#b3261e;--on-strong:#ffffff}
+.shard-note{--bar:var(--s0-strong);border-left:3px solid var(--bar)!important;overflow:hidden}
+.note-title{margin:-14px -18px 6px;padding:8px 18px;background:var(--bar);color:var(--on-strong);font-family:var(--display);font-style:italic;font-weight:600;font-size:19px;line-height:1.2;letter-spacing:.005em}
+.note-title code{color:var(--on-strong)}
+h1,.part>h2,h3,h4,.toc h4,.note-title,.tradeoffs h4,.logmodes h4{font-variant-caps:small-caps;font-feature-settings:"smcp" 1,"c2sc" 0;font-style:normal!important;letter-spacing:.035em}
+h1{letter-spacing:.02em}
+svg text[font-style="italic"]{font-variant-caps:small-caps;font-style:normal;letter-spacing:.03em}
+h3 .n,.logmodes h4{font-variant-caps:normal;font-feature-settings:normal;letter-spacing:.04em}
+:root{--sage:#5f7a5c;--rose:#a35d6a;--lav:#6d6597;--apricot:#a3653a;--euc:#4d7775;--mauve:#7e5a7e;--sage-t:#eef2ec;--rose-t:#f7ecee;--lav-t:#efedf6;--apricot-t:#f8efe6;--euc-t:#eaf2f1;--mauve-t:#f4ecf3;}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sage-t:#1d251c;--rose-t:#2b1d21;--lav-t:#221f2e;--apricot-t:#2c2219;--euc-t:#1a2625;--mauve-t:#271d27;}}
+:root[data-theme="dark"]{--sage-t:#1d251c;--rose-t:#2b1d21;--lav-t:#221f2e;--apricot-t:#2c2219;--euc-t:#1a2625;--mauve-t:#271d27;}
+#chained-note{--bar:var(--lav);background:var(--lav-t)!important}
+#signed-bps{--bar:var(--apricot);background:var(--apricot-t)!important}
+#internalise{--bar:var(--euc);background:var(--euc-t)!important}
+#bookstate{--bar:var(--mauve);background:var(--mauve-t)!important}
+#inband{--bar:var(--rose);background:var(--rose-t)!important}
+.to-good{background:var(--sage-t)!important;border-left:3px solid var(--sage)!important} .to-good h4{color:var(--sage)}
+.to-bad{background:var(--rose-t)!important;border-left:3px solid var(--rose)!important} .to-bad h4{color:var(--rose)}
+.to-good,.to-bad{display:flex;flex-direction:column}
+.to-good h4,.to-bad h4{margin:0 0 2px;font-family:var(--display);font-size:17px}
+.titleblock{display:flex;flex-direction:column;gap:6px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.trilogy{font-size:13.5px;color:var(--muted);max-width:640px}
+.trilogy b{color:var(--fg)}
+.trilogy a,.mnote a,footer a{color:var(--accent)}
+.byline{font-family:var(--mono);font-size:13px;color:var(--muted);letter-spacing:.02em;user-select:all}
+.sheet{hyphens:auto;-webkit-hyphens:auto}
+.abstract,p,li,figcaption{text-align:justify;text-justify:inter-word}
+.toc li,td p,.byline,.meta{text-align:left}
+h1 .subtitle{display:block;font-size:.34em;margin-top:10px;color:var(--muted);letter-spacing:.04em;font-style:italic}
+footer{border-top:1px solid var(--line);padding-top:14px;font-size:12.5px;color:var(--muted)}
+footer .ok{color:var(--ok);font-weight:600}
+@media (max-width:860px){.cols,.lab{grid-template-columns:1fr}.sheet{padding:28px 20px}.meta{text-align:left}h1{font-size:42px}}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
+.rule{display:flex;gap:14px;align-items:flex-start}
+.rule h4{margin:0 0 4px;font-family:var(--display);font-size:19px;font-weight:600}
+.rule p{margin:0}
+.rn{font-family:var(--display);font-size:30px;line-height:.95;color:var(--accent);min-width:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.refs{display:flex;flex-direction:column;gap:14px}
+.refitem{display:grid;grid-template-columns:150px 1fr;gap:6px 18px;align-items:baseline}
+.refitem .rtag{font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.refitem a{color:var(--fg);border-bottom:1px solid var(--line);text-decoration:none;word-break:break-word}
+.refitem a:hover{border-bottom-color:var(--accent)}
+.refitem p{font-size:12.5px;margin-top:3px}
+@media (max-width:620px){.refitem{grid-template-columns:1fr}}
+.meta a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top-width:2px;border-top-style:solid;display:inline-block}
+.wide td{white-space:normal;vertical-align:top}
+.wide td:first-child{font-weight:600;white-space:nowrap}
+.wide code{font-size:11.5px;white-space:nowrap}
+.gloss{font-size:12px} .gloss th,.gloss td{padding:5px 7px}
+.gloss td:first-child{white-space:normal}
+.gloss td:nth-child(1){min-width:96px;width:11%} .gloss td:nth-child(2){min-width:170px;width:24%}
+.gloss td:nth-child(3){min-width:130px;width:18%} .gloss td:nth-child(4){min-width:150px;width:21%}
+.gloss td:nth-child(5){min-width:170px;width:26%}
+.gloss code{font-size:11px}
+.cheat{font-size:12px} .cheat th,.cheat td{padding:5px 7px}
+.cheat td:nth-child(1){min-width:104px;width:14%} .cheat td:nth-child(2){min-width:180px;width:27%}
+.cheat td:nth-child(3){min-width:140px;width:21%} .cheat td:nth-child(4){min-width:112px;width:16%}
+.cheat td:nth-child(5){min-width:140px;width:22%}
+.cheat td:nth-child(2){font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+#nbbo{--bar:var(--rose);background:var(--rose-t)!important}
+.mistakes{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
+.mistake{display:flex;gap:12px;align-items:flex-start}
+.mistake h4{margin:0 0 3px;font-family:var(--display);font-size:16.5px;font-weight:600;color:var(--rose)}
+.mistake p{margin:0;font-size:12.5px}
+.mistake .mn{font-family:var(--mono);font-size:12px;color:var(--rose);min-width:20px;flex:none;padding-top:3px;
+  font-variant-numeric:tabular-nums}
+@media (max-width:860px){.mistakes,.rules{grid-template-columns:1fr}}
+.companion{font-size:12.5px;color:var(--muted);border-left:2px solid var(--lav);padding-left:10px;max-width:640px}
+.companion a{color:var(--accent)}
+code,pre,th,h1,h2,h3,h4,.byline,.meta,.toc{hyphens:none;-webkit-hyphens:none}
+.themebtn,.expandbtn{font:inherit;font-size:11.5px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:4px;padding:2px 8px;cursor:pointer}
+.themebtn:hover,.expandbtn:hover{color:var(--fg);border-color:var(--muted)}
+.themebtn:focus-visible,.expandbtn:focus-visible,.totop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.expandbtn{margin:0 0 10px}
+.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;font-size:11.5px;
+  color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 11px;text-decoration:none;opacity:.9}
+.totop:hover{color:var(--fg)}
+@media print{.totop,.themebtn,.expandbtn,.copy{display:none!important}body{background:#fff}.sheet{border:0;box-shadow:none;max-width:none;margin:0;padding:0}
+  details.srcfile>.body{display:block}section{break-inside:auto}figure,.lab,.shard-note{break-inside:avoid}}
+/* source file panes */
+.srcfiles{display:flex;flex-direction:column;gap:10px}
+.srcfile{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--sheet)}
+.srcfile>summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;gap:12px;align-items:baseline;color:var(--fg);font-size:13px}
+.srcfile>summary::-webkit-details-marker{display:none}
+.srcfile>summary::before{content:"▸";color:var(--muted);font-size:10px;flex:none;transform:translateY(-1px)}
+.srcfile[open]>summary::before{content:"▾"}
+.srcfile[open]>summary{border-bottom:1px solid var(--line)}
+.srcfile summary .fn{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;flex:none}
+.srcfile summary .role{color:var(--muted);min-width:0}
+.srcfile summary .lc{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted);flex:none}
+.srcfile .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:var(--code-bg)}
+.srcfile .desc{font-size:12.5px;color:var(--muted)}
+.srcfile .code{background:var(--sheet)}
+.srcfile .code pre{max-height:460px;overflow:auto}
+/* formulas (MathJax SVG) */
+.eq{color:var(--fg);overflow-x:auto;min-width:0}
+mjx-container{color:var(--fg)}
+mjx-container svg{max-width:100%}
+.formulas{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.fxrow{display:grid;grid-template-columns:1.1fr 1fr;gap:4px 26px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.fxrow:first-child{border-top:0;padding-top:0}
+.fxrow .lbl{grid-column:1/-1;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fxrow .eq{min-width:0}
+.fxrow .code{min-width:0}
+@media (max-width:720px){.fxrow{grid-template-columns:1fr}}
+/* tufte-style margin notes */
+.annot>p,.annot>.lead,.annot>h3{max-width:640px}
+.mnote{float:right;clear:right;width:244px;margin:2px -300px 15px 0;font-family:var(--sans);font-size:11px;line-height:1.5;color:var(--muted);border-left:2px solid var(--line);padding-left:12px;text-align:left}
+.mnote b{color:var(--fg)}
+.annot figure{clear:both}
+@media (max-width:1180px){.annot>p,.annot>.lead,.annot>h3{max-width:none}
+  .mnote{float:right;clear:right;width:min(46%,260px);margin:4px 0 10px 20px;padding:9px 13px;border-left:3px solid var(--accent);background:var(--code-bg);border-radius:0 4px 4px 0;font-size:12px}}
+@media (max-width:560px){.annot .mnote{float:none;width:auto;margin:11px 0}}
+</style>
+
+<style>
+/* port-opt-stack: note colours for this document's callouts */
+#one-shape{--bar:var(--lav);background:var(--lav-t)!important}
+#units{--bar:var(--apricot);background:var(--apricot-t)!important}
+#handles{--bar:var(--euc);background:var(--euc-t)!important}
+#pr-stall{--bar:var(--rose);background:var(--rose-t)!important}
+#pr-backends{--bar:var(--mauve);background:var(--mauve-t)!important}
+.code pre[data-lang] .c{color:var(--muted)}
+/* Weights in Motion: sub-headings 1.1 … 1.7, and equations with labelled terms */
+.part h5.bar{font-family:var(--sans);font-size:15.5px;font-weight:600;margin:22px 0 6px;color:var(--fg);clear:none}.part h5.bar .n{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent);margin-right:9px;font-weight:500}
+.part h4.sub{font-family:var(--display);font-variant-caps:small-caps;letter-spacing:.03em;font-weight:600;font-size:19px;margin:22px 0 6px;color:var(--fg)}
+.part h4.sub .n{font-family:"JetBrains Mono",monospace;font-variant-caps:normal;font-size:13px;color:var(--accent);margin-right:10px;letter-spacing:0}
+.eqfig{position:relative;margin:14px 0 22px;color:var(--fg)}
+.eqlabels{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:0;font-family:"Schibsted Grotesk",sans-serif;font-size:15px;color:var(--fg)}
+.eql{white-space:nowrap;position:relative}
+.eql i{display:inline-block;width:15px;height:15px;border-radius:50%;background:var(--c);opacity:.55;border:1.2px solid var(--fg);margin-left:7px;vertical-align:-2px}
+.eqmath{font-size:1.75em;padding:30px 0;overflow-x:auto;overflow-y:hidden}
+.eqmath svg rect[fill]{fill-opacity:.24}
+.eqarrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+</style>
+<style>
+/* mcmc-q: pseudo-code beside q */
+.pc{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--sheet)}
+.pchead,.pcrow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}
+.pchead{background:var(--code-bg);border-bottom:1px solid var(--line)}
+.pchead>div{padding:8px 14px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.pchead code{text-transform:none}
+.pcrow{border-bottom:1px solid var(--line)}
+.pcrow:last-child{border-bottom:0}
+.pcrow .ln{font-family:var(--mono);font-size:11px;color:var(--accent);padding:11px 0 0 12px}
+.pcrow .ps{padding:9px 14px;font-family:var(--display);font-size:16.5px;line-height:1.45;color:var(--fg);border-right:1px solid var(--line);text-align:left;hyphens:none}
+.pcrow .ps .kw{font-family:var(--mono);font-size:13px;color:var(--s1);font-weight:500}
+.pcrow .ps.ind1{padding-left:34px}.pcrow .ps.ind2{padding-left:52px}
+.pcrow .code{border:0;border-radius:0;background:var(--code-bg);align-self:stretch}
+.pcrow .code pre{padding:10px 14px;font-size:12px}
+.pcrow .why{grid-column:2/-1;padding:0 14px 11px;font-size:12px;color:var(--muted);text-align:left;border-top:1px dashed var(--line);padding-top:7px}
+@media (max-width:760px){.pchead,.pcrow{grid-template-columns:28px 1fr}.pcrow .code,.pchead>div:last-child{grid-column:2}.pcrow .ps{border-right:0}}
+#logspace{--bar:var(--apricot);background:var(--apricot-t)!important}
+</style>
+<style>
+/* Chapter Three */
+.measured .fig svg{min-width:720px}
+table.num td{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12px}
+/* the subtitle box */
+.subbox{display:block;width:fit-content;margin-top:14px;padding:10px 18px 12px;border:1.5px solid var(--accent);border-radius:4px;background:var(--s0-bg)}
+.subbox .subtitle{color:var(--accent)}
+.subbox .subtitle:first-child{margin-top:0}
+/* the notice at the top */
+.aibox{align-self:flex-start;background:#7a1f2b;color:#fff;font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.03em;padding:7px 14px;border-radius:4px;margin-bottom:-14px}
+table.num td:first-child{font-family:var(--sans);font-size:12.5px}
+</style>
+
+<style>.eq{overflow-x:auto}.shard-note{margin:14px 0}section.part>p{max-width:78ch}</style></head><body>
+<div class="sheet">
+<div class="aibox" role="note">This Article is AI Generated</div>
+<header>
+  <div class="titleblock"><div class="kicker">Statistical Learning Theory — An Abstract Algebra Reading</div><h1>Shattering<span class="subbox"><span class="subtitle">Vapnik–Chervonenkis Theory in <span style="font-variant-caps:normal;font-feature-settings:normal">q/KDB+</span></span><span class="subtitle" style="font-size:.36em;margin-top:4px">Why VC-Dimension Decides What a Neural Network Can Learn</span></span></h1><div class="byline"><a href="mailto:rohanshiloh@outlook.com" style="color:inherit;text-decoration:none">rohanshiloh@outlook.com</a></div></div>
+  <div class="meta">kdb+ 4.0 or later · KDB-X<br>pure q · no libraries<br>rings · groups · networks<br><button class="themebtn" id="themebtn" type="button" aria-label="Switch colour theme">Theme: auto</button></div>
+</header>
+<p class="abstract">A neural network can always be made to fit the past. Whether fitting the past says anything about the future depends on one integer, the VC-dimension: the size of the largest set of points the network can label in every possible way. This paper proves that claim with abstract algebra. Labels live in the field with two elements, so a network's behaviour on <i>m</i> points is a subset of a vector space, and two algebraic objects do all the work. A quotient ring shows that finite VC-dimension forces polynomial growth. The group \((\mathbb Z/2)^m\), averaged over in two different ways, shows that a network is learnable from data, whatever the distribution, <b>if and only if</b> its VC-dimension is finite. Every finite claim is checked in a page of q.</p>
+
+<nav class="toc" id="contents" aria-label="Contents">
+  <div><h4><a href="#claim">The Claim</a></h4><ol><li><a href="#defs">Shattering, defined</a></li><li><a href="#main">The main theorem</a></li><li><a href="#plan">The plan of the proof</a></li></ol></div>
+  <div><h4><a href="#ring">The Ring</a></h4><ol><li><a href="#coord">A class is a ring</a></li><li><a href="#t1">Theorem 1: standard monomials</a></li><li><a href="#sauer">Sauer's lemma</a></li></ol></div>
+  <div><h4><a href="#group">The Group</a></h4><ol><li><a href="#t2">Theorem 2: translation</a></li><li><a href="#codes">Linear codes and matroids</a></li></ol></div>
+  <div><h4><a href="#nets">The Network</a></h4><ol><li><a href="#t3">Theorem 3: one unit</a></li><li><a href="#t4">Theorem 4: many units</a></li><li><a href="#act">The activation decides</a></li></ol></div>
+  <div><h4><a href="#proof">The Proof</a></h4><ol><li><a href="#t5">Theorem 5: finite is enough</a></li><li><a href="#t6">Theorem 6: finite is necessary</a></li><li><a href="#limits">What this does not prove</a></li></ol></div>
+  <div class="toc-labs"><h4><a href="#labs">Labs</a></h4><ol><li><a href="#lab-a1"><span class="tn">A1</span>Shattering by Counting</a></li><li><a href="#lab-a2"><span class="tn">A2</span>Shattering by Elimination</a></li><li><a href="#lab-a3"><span class="tn">A3</span>A Code Is a Class</a></li><li><a href="#lab-b1"><span class="tn">B1</span>A Network Meets Parity</a></li><li><a href="#lab-b2"><span class="tn">B2</span>One Weight, No Limit</a></li><li><a href="#lab-c1"><span class="tn">C1</span>Ten Signals, Twenty Days</a></li><li><a href="#lab-c2"><span class="tn">C2</span>Backtesting a Coin</a></li><li><a href="#lab-c3"><span class="tn">C3</span>How Many Days?</a></li></ol></div>
+  <div><h4><a href="#source">The Source</a></h4><ol><li><a href="#src-vc">vc.q</a></li><li><a href="#src-dump">dump.q</a></li></ol></div>
+  <div><h4><a href="#references">References</a></h4><ol><li><a href="#references">Papers and books</a></li></ol></div>
+</nav>
+
+<section class="part" id="claim">
+  <h2>The Claim</h2>
+  <h3 id="defs"><span class="n">1</span>Shattering, Defined</h3>
+  <p>Fix a network architecture and let its weights vary. Each setting of the weights is one <i>hypothesis</i>, a function \(h:X\to\{0,1\}\): buy or don't, toxic or benign. The set of them all is the class \(\mathcal H\). Choose <i>m</i> inputs. Each hypothesis writes a row of <i>m</i> bits on them, its <i>trace</i>, and the distinct traces form a set</p>
+  <div class="eq">\[ F=\mathcal H|_{x_1,\dots,x_m}\subseteq \mathbb F_2^m,\qquad \mathbb F_2=\{0,1\},\quad 1+1=0. \]</div>
+  <p>In q, <code>F</code> is a matrix: a row per trace, a column per point. The class <b>shatters</b> a set <i>S</i> of columns if all \(2^{|S|}\) patterns appear there. The <b>VC-dimension</b> \(d\) is the size of the largest set of inputs it can shatter, and ∞ if there is no largest. The <b>growth function</b> \(\Pi(m)\) is the most traces it can leave on any <i>m</i> inputs.</p>
+  <h3 id="main"><span class="n">2</span>The Main Theorem</h3>
+  <div class="shard-note"><div class="note-title">Main theorem (Vapnik–Chervonenkis; Blumer et al.)</div>
+  <p>For a class \(\mathcal H\) of 0/1 functions, under the usual measurability conditions, these are equivalent:</p>
+  <p><b>(i)</b> the VC-dimension of \(\mathcal H\) is finite;<br><b>(ii)</b> in-sample error converges to true error, uniformly over \(\mathcal H\) and over every distribution of the data;<br><b>(iii)</b> \(\mathcal H\) is learnable: some rule turns samples into hypotheses whose error, for every distribution, approaches the best in \(\mathcal H\) at a rate that does not depend on the distribution.</p></div>
+  <p>This is the precise sense in which VC-dimension is important. Not weight count, not depth, not smoothness: a network with one weight can fail (Lab B2), and one with a billion can pass. The theorem is classical. What this paper adds is the arrangement, in which each step is an algebraic fact small enough to run.</p>
+  <h3 id="plan"><span class="n">3</span>The Plan of the Proof</h3>
+  <div class="tbl"><table><thead><tr><th>Step</th><th>Algebra</th><th>What it gives</th></tr></thead><tbody>
+  <tr><td><a href="#t1">Theorem 1</a></td><td>The quotient ring of polynomials on <i>F</i></td><td>Finite <i>d</i> means \(\Pi(m)\) grows like \(m^d\), not \(2^m\)</td></tr>
+  <tr><td><a href="#t2">Theorem 2</a></td><td>\(\mathbb F_2^m\) acting by translation</td><td>Being wrong is no more complex than being right</td></tr>
+  <tr><td><a href="#t3">Theorems 3, 4</a></td><td>Dimension of a vector space; composition</td><td>Threshold networks have finite <i>d</i></td></tr>
+  <tr><td><a href="#t5">Theorem 5</a></td><td>\((\mathbb Z/2)^m\) swapping two samples</td><td>(i) ⇒ (ii) ⇒ (iii)</td></tr>
+  <tr><td><a href="#t6">Theorem 6</a></td><td>\((\mathbb Z/2)^{2m}\) flipping labels</td><td>(iii) ⇒ (i)</td></tr></tbody></table></div>
+</section>
+
+<section class="part" id="ring">
+  <h2>The Ring</h2>
+  <h3 id="coord"><span class="n">4</span>A Class Is a Ring</h3>
+  <p>Treat the <i>m</i> columns as variables \(x_1,\dots,x_m\). A polynomial over \(\mathbb F_2\) can be evaluated on each row of <i>F</i>. Polynomials that vanish on every row form an ideal \(I(F)\), and the quotient</p>
+  <div class="eq">\[ R(F)=\mathbb F_2[x_1,\dots,x_m]/I(F)\;\cong\;\{\text{functions } F\to\mathbb F_2\} \]</div>
+  <p>is the class's <i>coordinate ring</i>. The isomorphism holds because any function on finitely many points can be interpolated. So \(R(F)\) is a vector space of dimension exactly \(|F|\): <b>counting hypotheses has become computing a dimension.</b></p>
+  <p>Because \(x^2=x\) on bits, the monomials \(x_S=\prod_{i\in S}x_i\), one per subset <i>S</i> of columns, span \(R(F)\). List them smallest subset first, and keep each one that is not a combination of those before it. The survivors are the <b>standard monomials</b>. They are a basis, so there are exactly \(|F|\) of them.</p>
+  <h3 id="t1"><span class="n">5</span>Theorem 1: Standard Monomials Are Shattered</h3>
+  <div class="shard-note"><div class="note-title">Theorem 1 (Anstee, Rónyai &amp; Sali; Mészáros &amp; Rónyai)</div>
+  <p>If \(x_S\) is a standard monomial of <i>F</i>, then <i>F</i> shatters <i>S</i>. Hence <i>F</i> shatters at least \(|F|\) sets.</p></div>
+  <p><b>Proof.</b> Suppose <i>F</i> does not shatter <i>S</i>. Then some pattern \(q\in\mathbb F_2^S\) never appears. Consider \(p(x)=\prod_{i\in S}(x_i+q_i+1)\). A factor is 1 when \(x_i=q_i\) and 0 otherwise, so <i>p</i> is nonzero only on rows showing <i>q</i>, and there are none: \(p=0\) in \(R(F)\). Now expand it. The top term is \(x_S\), and every other term is \(x_T\) with <i>T</i> a proper subset of <i>S</i>. So \(x_S\) is a combination of earlier monomials, and is not standard. ∎</p>
+  <p>One missing pattern gives one polynomial, which kills one monomial. That is the whole argument.</p>
+  <figure id="fig-lat"><div class="fig"><svg viewBox="0 0 960 400" role="img" aria-label="Lattice of the sixteen subsets of four points; fourteen are standard monomials, one is shattered but not standard, the top one is not shattered"><line x1="480.0" y1="370.0" x2="270.0" y2="290.0" stroke="var(--line)" stroke-width="1.2" /><line x1="480.0" y1="370.0" x2="410.0" y2="290.0" stroke="var(--line)" stroke-width="1.2" /><line x1="480.0" y1="370.0" x2="550.0" y2="290.0" stroke="var(--line)" stroke-width="1.2" /><line x1="480.0" y1="370.0" x2="690.0" y2="290.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="290.0" x2="130.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="290.0" x2="270.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="290.0" x2="410.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="290.0" x2="130.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="290.0" x2="550.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="290.0" x2="690.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="290.0" x2="270.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="290.0" x2="550.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="290.0" x2="830.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="290.0" x2="410.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="290.0" x2="690.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="290.0" x2="830.0" y2="210.0" stroke="var(--line)" stroke-width="1.2" /><line x1="130.0" y1="210.0" x2="270.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="130.0" y1="210.0" x2="410.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="210.0" x2="270.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="210.0" x2="550.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="210.0" x2="410.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="210.0" x2="550.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="210.0" x2="270.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="210.0" x2="690.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="210.0" x2="410.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="210.0" x2="690.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="830.0" y1="210.0" x2="550.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="830.0" y1="210.0" x2="690.0" y2="130.0" stroke="var(--line)" stroke-width="1.2" /><line x1="270.0" y1="130.0" x2="480.0" y2="50.0" stroke="var(--line)" stroke-width="1.2" /><line x1="410.0" y1="130.0" x2="480.0" y2="50.0" stroke="var(--line)" stroke-width="1.2" /><line x1="550.0" y1="130.0" x2="480.0" y2="50.0" stroke="var(--line)" stroke-width="1.2" /><line x1="690.0" y1="130.0" x2="480.0" y2="50.0" stroke="var(--line)" stroke-width="1.2" /><rect x="430.0" y="353" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="480.0" y="375.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">1</text><rect x="220.0" y="273" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="270.0" y="295.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁</text><rect x="360.0" y="273" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="410.0" y="295.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₂</text><rect x="500.0" y="273" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="550.0" y="295.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₃</text><rect x="640.0" y="273" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="690.0" y="295.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₄</text><rect x="80.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="130.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₂</text><rect x="220.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="270.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₃</text><rect x="360.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="410.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₄</text><rect x="500.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="550.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₂x₃</text><rect x="640.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="690.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₂x₄</text><rect x="780.0" y="193" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="830.0" y="215.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₃x₄</text><rect x="220.0" y="113" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="270.0" y="135.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₂x₃</text><rect x="360.0" y="113" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="410.0" y="135.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₂x₄</text><rect x="500.0" y="113" width="100" height="34" rx="6" fill="var(--s0-strong)" stroke="var(--s0-strong)" stroke-width="2" /><text x="550.0" y="135.0" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₃x₄</text><rect x="640.0" y="113" width="100" height="34" rx="6" fill="var(--sheet)" stroke="var(--s0)" stroke-width="2" /><text x="690.0" y="135.0" text-anchor="middle" fill="var(--fg)" font-size="14" font-weight="600" font-family="var(--sans)">x₂x₃x₄</text><rect x="430.0" y="33" width="100" height="34" rx="6" fill="var(--sheet)" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/><text x="480.0" y="55.0" text-anchor="middle" fill="var(--bad)" font-size="14" font-weight="600" font-family="var(--sans)">x₁x₂x₃x₄</text><text x="14.0" y="375.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">degree 0</text><text x="14.0" y="295.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">degree 1</text><text x="14.0" y="215.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">degree 2</text><text x="14.0" y="135.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">degree 3</text><text x="14.0" y="55.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">degree 4</text><text x="946.0" y="55.0" text-anchor="end" fill="var(--s0)" font-size="14" font-weight="400" font-family="var(--sans)">14 standard (filled)</text><text x="946.0" y="76.0" text-anchor="end" fill="var(--fg)" font-size="14" font-weight="400" font-family="var(--sans)">1 shattered only (outline)</text><text x="946.0" y="97.0" text-anchor="end" fill="var(--bad)" font-size="14" font-weight="400" font-family="var(--sans)">1 not shattered (dashed)</text></svg></div><figcaption><b>Fig. 1 — The ring of a threshold unit.</b> A two-input unit on the four corners of the square (points 1 to 4 are 00, 01, 10, 11). It leaves 14 traces, so its ring has dimension 14 and there are 14 standard monomials. All are shattered sets, as Theorem 1 says. The top one is missing because the unit cannot make XOR. Lab A2 computes this.</figcaption></figure>
+  <h3 id="sauer"><span class="n">6</span>Sauer's Lemma, for Free</h3>
+  <p>If the VC-dimension is <i>d</i>, every shattered set has at most <i>d</i> elements, so every standard monomial has degree at most <i>d</i>. Count them:</p>
+  <div class="eq">\[ \Pi(m)\;\le\;\sum_{i=0}^{d}\binom{m}{i}\;\le\;\left(\frac{em}{d}\right)^{d}\qquad (m\ge d\ge 1). \]</div>
+  <p>There is no middle ground. Either a class labels <i>some</i> set of every size in all \(2^m\) ways, or past <i>m = d</i> its freedom collapses from exponential to polynomial. Everything later rests on this: exponentially small error probabilities beat a polynomial count, but not an exponential one.</p>
+  <figure id="fig-grow"><div class="fig"><svg viewBox="0 0 960 405" role="img" aria-label="Sauer bound for VC-dimension 1, 3 and 7 against two to the m, log scale"><line x1="90.0" y1="350.0" x2="890.0" y2="350.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="355.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">2<tspan dy="-6" font-size="10">0</tspan></text><line x1="90.0" y1="272.5" x2="890.0" y2="272.5" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="277.5" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">2<tspan dy="-6" font-size="10">5</tspan></text><line x1="90.0" y1="195.0" x2="890.0" y2="195.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="200.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">2<tspan dy="-6" font-size="10">10</tspan></text><line x1="90.0" y1="117.5" x2="890.0" y2="117.5" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="122.5" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">2<tspan dy="-6" font-size="10">15</tspan></text><line x1="90.0" y1="40.0" x2="890.0" y2="40.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="45.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">2<tspan dy="-6" font-size="10">20</tspan></text><text x="90.0" y="374.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">0</text><text x="290.0" y="374.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">5</text><text x="490.0" y="374.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">10</text><text x="690.0" y="374.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">15</text><text x="890.0" y="374.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">20</text><text x="490.0" y="396.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">points, m</text><polyline fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 4" points="130,334.5 170,319.0 210,303.5 250,288.0 290,272.5 330,257.0 370,241.5 410,226.0 450,210.5 490,195.0 530,179.5 570,164.0 610,148.5 650,133.0 690,117.5 730,102.0 770,86.5 810,71.0 850,55.5 890,40.0"/><text x="640.0" y="114.4" text-anchor="end" fill="var(--bad)" font-size="14" font-weight="400" font-family="var(--sans)">all labellings, 2ᵐ</text><polyline fill="none" stroke="var(--sig)" stroke-width="2.5"  points="130,334.5 170,325.4 210,319.0 250,314.0 290,309.9 330,306.5 370,303.5 410,300.9 450,298.5 490,296.4 530,294.4 570,292.6 610,291.0 650,289.4 690,288.0 730,286.6 770,285.4 810,284.2 850,283.0 890,281.9"/><text x="898.0" y="286.9" text-anchor="start" fill="var(--sig)" font-size="14" font-weight="600" font-family="var(--sans)">d = 1</text><polyline fill="none" stroke="var(--s0)" stroke-width="2.5"  points="130,334.5 170,319.0 210,303.5 250,289.4 290,277.1 330,266.4 370,257.0 410,248.6 450,241.2 490,234.4 530,228.2 570,222.5 610,217.3 650,212.4 690,207.9 730,203.6 770,199.6 810,195.8 850,192.2 890,188.8"/><text x="898.0" y="193.8" text-anchor="start" fill="var(--s0)" font-size="14" font-weight="600" font-family="var(--sans)">d = 3</text><polyline fill="none" stroke="var(--s1)" stroke-width="2.5"  points="130,334.5 170,319.0 210,303.5 250,288.0 290,272.5 330,257.0 370,241.5 410,226.1 450,210.9 490,196.3 530,182.2 570,168.8 610,156.2 650,144.2 690,133.0 730,122.4 770,112.4 810,102.9 850,93.9 890,85.4"/><text x="898.0" y="90.4" text-anchor="start" fill="var(--s1)" font-size="14" font-weight="600" font-family="var(--sans)">d = 7</text></svg></div><figcaption><b>Fig. 2 — The collapse.</b> The most traces a class can leave, on a log scale. Up to <i>m = d</i> it follows the dashed line, where every labelling is possible. Past <i>d</i> it peels away: polynomial, where the dashed line is exponential.</figcaption></figure>
+</section>
+
+<section class="part" id="group">
+  <h2>The Group</h2>
+  <h3 id="t2"><span class="n">7</span>Theorem 2: Translation Changes Nothing</h3>
+  <div class="shard-note"><div class="note-title">Theorem 2</div><p>For any \(g\in\mathbb F_2^m\), the translated class \(F+g\) has the same size and shatters the same sets as <i>F</i>.</p></div>
+  <p><b>Proof.</b> Adding <i>g</i> is a bijection of \(\mathbb F_2^m\), and restricting to <i>S</i> gives \((F+g)|_S=F|_S+g|_S\). Adding \(g|_S\) is a bijection of \(\mathbb F_2^S\), so one side is everything exactly when the other is. ∎</p>
+  <p>The use: let <i>y</i> be the true labels. A hypothesis errs on a point when \(h+y=1\), so the matrix of <i>errors</i> is \(F+y\). By the theorem, it has the same growth function as the hypotheses, whatever the labels turn out to be.</p>
+  <h3 id="codes"><span class="n">8</span>Linear Codes: VC-Dimension Is Dimension</h3>
+  <p>If <i>F</i> is itself a subspace, a linear code, the word "dimension" is earned literally. Restriction to <i>S</i> is a linear map, so its image is all of \(\mathbb F_2^S\) exactly when the columns in <i>S</i> of a generator matrix are independent. The shattered sets are the independent sets of a matroid, and \(d=\dim F\). The Hamming code has 16 words and VC-dimension 4; Lab A3 counts its 92 shattered sets.</p>
+</section>
+
+<section class="part" id="nets">
+  <h2>The Network</h2>
+  <h3 id="t3"><span class="n">9</span>Theorem 3: One Unit</h3>
+  <div class="shard-note"><div class="note-title">Theorem 3 (Dudley)</div><p>Let <i>V</i> be a vector space of real functions with dimension <i>k</i>. The class \(\{\,\mathbf 1[f\ge 0]: f\in V\}\) has VC-dimension <i>k</i>.</p></div>
+  <p><b>Proof.</b> <i>At least k:</i> choose <i>k</i> points at which evaluation \(V\to\mathbb R^k\) is an isomorphism; every sign pattern is hit. <i>At most k:</i> on <i>k</i> + 1 points the image of evaluation is a proper subspace, so some \(\gamma\ne0\) is orthogonal to it; replace γ by −γ if needed so that it has a negative entry. If the points were shattered, some <i>f</i> would be ≥ 0 exactly where \(\gamma_i\ge0\). Then \(\sum\gamma_i f(x_i)\) has no negative term and at least one positive one, yet must be 0. ∎</p>
+  <p>A threshold unit with <i>n</i> inputs and a bias fires on the sign of a function in an (<i>n</i> + 1)-dimensional space. Its VC-dimension is <b><i>n</i> + 1</b>, its number of weights. For a single unit, counting weights is right.</p>
+  <h3 id="t4"><span class="n">10</span>Theorem 4: Many Units</h3>
+  <div class="shard-note"><div class="note-title">Theorem 4 (Baum &amp; Haussler)</div><p>A feed-forward network of \(N\ge2\) threshold units and <i>W</i> weights, biases included, has VC-dimension at most \(2W\log_2(eN)\).</p></div>
+  <p><b>Proof.</b> Fix <i>m</i> ≥ <i>W</i> inputs and take the units in order from the input side. Unit <i>i</i> has \(w_i\) weights. Once the units before it have fixed their outputs, it sees <i>m</i> definite vectors, so by Theorems 3 and 1 it leaves at most \((em/w_i)^{w_i}\) traces. Choices multiply, and concavity of the logarithm gives</p>
+  <div class="eq">\[ \Pi(m)\;\le\;\prod_{i=1}^{N}\left(\frac{em}{w_i}\right)^{w_i}\;\le\;\left(\frac{emN}{W}\right)^{W}. \]</div>
+  <p>At \(m=2W\log_2(eN)\) the right side is \((eN\cdot 2\log_2 eN)^W\), which is less than \((eN)^{2W}=2^m\) because \(2\log_2(eN)&lt;eN\) for \(N\ge2\). Beyond that <i>m</i>, \(2^m\) only pulls further ahead. So no set that large is shattered. ∎</p>
+  <figure id="fig-xor"><div class="fig"><svg viewBox="0 0 960 365" role="img" aria-label="XOR on the square: one line fails, a band between two lines succeeds"><rect x="150" y="70" width="200" height="200" fill="none" stroke="var(--line)" stroke-width="1.5"/><line x1="125.0" y1="175.0" x2="375.0" y2="165.0" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 4"/><circle cx="150" cy="270" r="13" fill="var(--sheet)" stroke="var(--s0)" stroke-width="2"/><text x="126.0" y="275.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">00</text><circle cx="150" cy="70" r="13" fill="var(--s0-strong)" stroke="var(--s0)" stroke-width="2"/><text x="126.0" y="75.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">01</text><circle cx="350" cy="270" r="13" fill="var(--s0-strong)" stroke="var(--s0)" stroke-width="2"/><text x="374.0" y="275.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">10</text><circle cx="350" cy="70" r="13" fill="var(--sheet)" stroke="var(--s0)" stroke-width="2"/><text x="374.0" y="75.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">11</text><text x="250.0" y="20.0" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="600" font-family="var(--sans)">One unit</text><text x="250.0" y="348.0" text-anchor="middle" fill="var(--muted)" font-size="14" font-weight="400" font-family="var(--sans)">no single line separates the filled corners</text><rect x="610" y="70" width="200" height="200" fill="none" stroke="var(--line)" stroke-width="1.5"/><polygon points="565,85 795,315 855,255 625,25" fill="var(--s0)" opacity=".13"/><line x1="565.0" y1="85.0" x2="795.0" y2="315.0" stroke="var(--s0)" stroke-width="2" /><line x1="625.0" y1="25.0" x2="855.0" y2="255.0" stroke="var(--s0)" stroke-width="2" /><circle cx="610" cy="270" r="13" fill="var(--sheet)" stroke="var(--s0)" stroke-width="2"/><text x="586.0" y="275.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">00</text><circle cx="610" cy="70" r="13" fill="var(--s0-strong)" stroke="var(--s0)" stroke-width="2"/><text x="586.0" y="75.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">01</text><circle cx="810" cy="270" r="13" fill="var(--s0-strong)" stroke="var(--s0)" stroke-width="2"/><text x="834.0" y="275.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">10</text><circle cx="810" cy="70" r="13" fill="var(--sheet)" stroke="var(--s0)" stroke-width="2"/><text x="834.0" y="75.0" text-anchor="start" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">11</text><text x="710.0" y="20.0" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="600" font-family="var(--sans)"></text><text x="710.0" y="348.0" text-anchor="middle" fill="var(--muted)" font-size="14" font-weight="400" font-family="var(--sans)">two hidden units cut a band; the output unit joins them</text><text x="710.0" y="20.0" text-anchor="middle" fill="var(--fg)" font-size="16" font-weight="600" font-family="var(--sans)">Two hidden units</text></svg></div><figcaption><b>Fig. 3 — What a hidden layer buys.</b> XOR is addition in \(\mathbb F_2\). One unit shatters three corners but not four, so it misses XOR and its complement. Two hidden units raise the traces from 14 to 16 and the VC-dimension on the square from 3 to 4.</figcaption></figure>
+  <h3 id="act"><span class="n">11</span>The Activation Decides</h3>
+  <p>For other activations the counting argument needs a bound on how many sign patterns a family of polynomials can make, which is real algebraic geometry (Warren, 1968). These results are quoted, not proved:</p>
+  <div class="tbl"><table><thead><tr><th>Activation</th><th>VC-dimension, <i>W</i> weights, <i>L</i> layers</th><th>Why</th></tr></thead><tbody>
+  <tr><td>Threshold</td><td>\(O(W\log W)\)</td><td>Theorem 4; depth does not matter</td></tr>
+  <tr><td>ReLU</td><td>\(O(WL\log W)\), and \(\Omega(WL\log(W/L))\) is attained</td><td>Polynomial on each piece (Bartlett et al., 2019)</td></tr>
+  <tr><td>Sigmoid</td><td>\(O(W^4)\): finite</td><td>Pfaffian functions (Karpinski &amp; Macintyre, 1997)</td></tr>
+  <tr><td>Sine</td><td><b>∞</b>, with one weight</td><td>Infinitely many zeros (Lab B2)</td></tr></tbody></table></div>
+  <p>By the main theorem, the first three can be learned from data and the last cannot. VC-dimension is also how depth is measured: in a ReLU network, the <i>L</i> in the bound is capacity that depth buys at a fixed number of weights.</p>
+</section>
+
+<section class="part" id="proof">
+  <h2>The Proof</h2>
+  <p class="lead">Both directions average over the same kind of group. Swapping pairs of samples proves that finite VC-dimension is enough. Flipping labels proves that it is necessary.</p>
+  <h3 id="t5"><span class="n">12</span>Theorem 5: Finite Is Enough</h3>
+  <p>Write \(L(h)\) for the true error and \(\hat L(h)\) for the error on <i>m</i> independent samples.</p>
+  <div class="shard-note"><div class="note-title">Theorem 5 (Vapnik &amp; Chervonenkis)</div><p>\[ P\Big(\sup_{h\in\mathcal H}|L(h)-\hat L(h)|>\varepsilon\Big)\;\le\;4\,\Pi(2m)\,e^{-m\varepsilon^2/8}. \] If \(d&lt;\infty\), then by Sauer's lemma the right side goes to 0.</p></div>
+  <p><b>Proof.</b> <i>A ghost sample.</i> If \(m\varepsilon^2&lt;2\) the bound exceeds 1, so assume \(m\varepsilon^2\ge2\). Draw a second sample of size <i>m</i>, with error \(\hat L'\). For a hypothesis with a gap above ε, Chebyshev gives \(|L-\hat L'|\le\varepsilon/2\) with probability at least ½. So the probability we want is at most \(2\,P(\sup_h|\hat L-\hat L'|>\varepsilon/2)\), which mentions only 2<i>m</i> points.</p>
+  <p><i>The group.</i> Let \(G=(\mathbb Z/2)^m\), whose <i>i</i>-th generator swaps the <i>i</i>-th sample with the <i>i</i>-th ghost. The samples are independent and identically distributed, so <i>G</i> preserves their law, and we may average over the orbit of the 2<i>m</i> points, holding the points themselves fixed. On those points there are at most \(\Pi(2m)\) error patterns, by Theorem 2. For one pattern, with errors \(a_i\) and \(b_i\), the orbit average is over random signs:</p>
+  <div class="eq">\[ P_{\sigma}\Big(\Big|\tfrac1m\sum_i\sigma_i(a_i-b_i)\Big|>\tfrac\varepsilon2\Big)\;\le\;2e^{-m\varepsilon^2/8}\qquad\text{(Hoeffding)}. \]</div>
+  <p>Multiply: 2 for the ghost, \(\Pi(2m)\) patterns, 2 for Hoeffding. ∎</p>
+  <p>That is (i) ⇒ (ii). And (ii) ⇒ (iii), because a hypothesis that minimises in-sample error, up to ε, is within 3ε of the best once every gap is below ε.</p>
+  <h3 id="t6"><span class="n">13</span>Theorem 6: Finite Is Necessary</h3>
+  <div class="shard-note"><div class="note-title">Theorem 6 (no free lunch)</div><p>If \(\mathcal H\) shatters 2<i>m</i> points, then for any learning rule given <i>m</i> samples there is a distribution on which some \(h\in\mathcal H\) has zero error, yet the rule's expected error is at least ¼.</p></div>
+  <p><b>Proof.</b> Put the uniform distribution on the 2<i>m</i> points. Let \(G=(\mathbb Z/2)^{2m}\) act by flipping labels; since the points are shattered, every labelling in the orbit is some \(h\in\mathcal H\), with zero error. Average the rule's error over <i>G</i>. The <i>m</i> samples reveal at most <i>m</i> labels, so at least half the points are unseen. Flipping the label of an unseen point leaves the rule's input, and so its answer, unchanged: over <i>G</i> it is wrong there exactly half the time. The average error is at least ½ · ½ = ¼, so some labelling does at least that badly. ∎</p>
+  <p>If \(d=\infty\) this holds for every <i>m</i>: no amount of data brings the error below ¼ on all distributions. So (iii) ⇒ (i), and the main theorem is proved. ∎</p>
+  <h3 id="limits"><span class="n">14</span>What This Does Not Prove</h3>
+  <p><b>That VC bounds predict real networks.</b> Modern networks have far more capacity than data, can memorise random labels, and generalise anyway (Zhang et al., 2017). There the bound of Theorem 5 is true and useless: it exceeds 1. The theorem covers <i>every</i> distribution; real data is one distribution, and gradient descent does not pick hypotheses at random.</p>
+  <p><b>That finite VC-dimension means an easy fit.</b> Learnable here counts samples, not computing time. Finding the best weights can still be intractable.</p>
+  <p><b>Anything directly about ticks.</b> The proof swaps independent samples. Returns are dependent and their law drifts, so the swap is not a symmetry. Versions exist for mixing sequences (Yu, 1994), with a smaller effective sample size. Read the day counts in Lab C3 as what a textbook world would need.</p>
+</section>
+
+<section class="part" id="labs">
+  <h2>Labs</h2>
+  <p class="lead">Put <code>vc.q</code> in a folder, start <code>q vc.q</code>, and paste. The numbers below come from a Python copy of the q; <code>dump.q</code> checks the q itself.</p>
+  <h3 id="labs-a" style="margin-top:28px"><span class="n">A</span>The Algebra</h3>
+  <div class="lab" id="lab-a1"><div class="notes"><h3><span class="n">A1</span>Shattering by Counting</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>Two families of trading rule on one sorted signal. A <i>threshold</i> fires above a level; an <i>interval</i> fires inside a band. A threshold can never show 1 then 0, so it shatters single points only. An interval manages any two points, but never 1 0 1.</p>
+    <p class="notice">On five points: thresholds leave 6 traces, VC-dimension 1. Intervals leave 16, VC-dimension 2. Sauer's bound is 6 and 16, so both meet it exactly.</p></div>
+    <div class="cmds"><div class="code"><pre>q).vc.thr 5                          / a row per rule
+q).vc.dim .vc.thr 5
+1
+q)(count F;.vc.dim F:.vc.ivl 5)
+16 2
+q).vc.sauer[5]each 1 2
+6 16f</pre></div></div></div>
+  <div class="lab" id="lab-a2"><div class="notes"><h3><span class="n">A2</span>Shattering by Elimination</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>Theorem 1, run. <code>.vc.mono</code> evaluates a monomial on every row; <code>.vc.ext</code> keeps it if elimination over \(\mathbb F_2\) does not reduce it to zero. Vector addition is <code>&lt;&gt;</code> on booleans, so Gaussian elimination is two short lines.</p>
+    <p class="notice">A threshold unit on the square (Fig. 1): 14 traces, 14 standard monomials, 15 shattered sets. The inclusion is strict. Fifty random classes: always as many standard monomials as traces, always inside the shattered sets.</p></div>
+    <div class="cmds"><div class="code"><pre>q)F:.vc.half 2
+q)count each(F;.vc.std F;.vc.sh F)
+14 14 15
+q).vc.sh[F]except .vc.std F          / shattered, not standard
+1 2 3</pre></div></div></div>
+  <div class="lab" id="lab-a3"><div class="notes"><h3><span class="n">A3</span>A Code Is a Class</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>The [7,4] Hamming code, read as 16 hypotheses on 7 points. Its VC-dimension is its dimension. Then translate it by an arbitrary word: it is no longer a subspace, but it shatters the same sets.</p>
+    <p class="notice">16 words, VC-dimension 4, 92 shattered sets: 1 + 7 + 21 + 35 + 28. Seven of the 35 four-point sets fail, one for each line of the Fano plane.</p></div>
+    <div class="cmds"><div class="code"><pre>q)G:(1 0 0 0 1 1 0;0 1 0 0 1 0 1)
+q)G,:(0 0 1 0 0 1 1;0 0 0 1 1 1 1)
+q)F:.vc.span G
+q)(count F;.vc.dim F;count .vc.sh F)
+16 4 92
+q)count each group count each .vc.sh F
+q)(.vc.sh F)~.vc.sh .vc.shift[F;1 1 0 1 0 0 1]
+1b</pre></div></div></div>
+  <h3 id="labs-b" style="margin-top:34px"><span class="n">B</span>The Network</h3>
+  <div class="lab" id="lab-b1"><div class="notes"><h3><span class="n">B1</span>A Network Meets Parity</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>One unit on the square misses XOR. Add a hidden layer of two units and all 16 labellings appear. Now move to the cube: three inputs, eight corners, 256 labellings. <code>.vc.net2</code> tries every pair of hidden units under every output gate.</p>
+    <p class="notice">On the cube, one unit: 104 traces, VC-dimension 4. The network: <b>254 of 256</b>, VC-dimension 7. The two it cannot make are parity, \(x_1+x_2+x_3\) in \(\mathbb F_2\), and its complement: the group's own homomorphism. Theorem 4's bound for this network (11 weights, 3 units) is 66, which is safe and loose.</p></div>
+    <div class="cmds"><div class="code"><pre>q)H:.vc.half 3
+q)(count H;.vc.dim H)
+104 4
+q)N:.vc.net2 H
+q)(count N;.vc.dim N)
+254 7
+q)P:(sum each .vc.bits 3)mod 2       / parity
+q)any N~\:P
+0b
+q).vc.net[11;3]
+66.60847</pre></div></div></div>
+  <div class="lab" id="lab-b2"><div class="notes"><h3><span class="n">B2</span>One Weight, No Limit</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>A single sine unit, \(\mathbf 1[\sin(wx)>0]\), with one weight. Put points at 0.1, 0.01, 0.001, …. For labels <i>y</i>, the weight \(w=\pi\,(1+\sum_i(1-y_i)10^i)\) reproduces them. The decimal digits of <i>w</i> are the labels: one real number can store any amount of data.</p>
+    <p class="notice">All 256 labellings of eight points, each from one weight. The pattern never stops, so the VC-dimension is ∞ and Theorem 6 applies: no amount of data suffices.</p></div>
+    <div class="cmds"><div class="code"><pre>q)y:1 0 0 1 1 0 1 0
+q).vc.sinf[8;.vc.sinw y]
+1 0 0 1 1 0 1 0
+q)all{x~.vc.sinf[8;.vc.sinw x]}each .vc.bits 8
+1b</pre></div></div></div>
+  <h3 id="labs-c" style="margin-top:34px"><span class="n">C</span>The Backtest</h3>
+  <div class="lab" id="lab-c1"><div class="notes"><h3><span class="n">C1</span>Ten Signals, Twenty Days</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>Weight <i>d</i> signals, no intercept, and predict up or down by the sign. If the market is a fair coin, what is the chance that some weighting calls <i>m</i> days perfectly? Cover's theorem (1965) counts the traces of such rules exactly, for signals in general position: \(2\sum_{i&lt;d}\binom{m-1}{i}\). Divide by \(2^m\).</p>
+    <p class="notice">Ten signals, 20 days: <b>exactly ½</b>. 15 days: 91%. 30 days: 3%. 40 days: 0.05%. The cliff is at <i>m</i> = 2<i>d</i>, twice the VC-dimension, and sharpens as <i>d</i> grows.</p></div>
+    <div class="cmds"><div class="code"><pre>q).vc.fluke[;10]each 15 20 30 40
+0.9102173 0.5 0.03071417 0.0005325098
+q).vc.fluke[;100]each 150 200 250    / a hundred signals</pre></div></div></div>
+  <figure id="fig-hit"><div class="fig"><svg viewBox="0 0 900 390" role="img" aria-label="In-sample hit rate on coin flips rises from 58 to 100 percent as VC-dimension rises; out of sample stays at 50 percent"><line x1="90.0" y1="330.0" x2="840.0" y2="330.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="335.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">40%</text><line x1="90.0" y1="282.0" x2="840.0" y2="282.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="287.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">50%</text><line x1="90.0" y1="234.0" x2="840.0" y2="234.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="239.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">60%</text><line x1="90.0" y1="186.0" x2="840.0" y2="186.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="191.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">70%</text><line x1="90.0" y1="138.0" x2="840.0" y2="138.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="143.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">80%</text><line x1="90.0" y1="90.0" x2="840.0" y2="90.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="95.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">90%</text><line x1="90.0" y1="42.0" x2="840.0" y2="42.0" stroke="var(--line)" stroke-width="1.2" /><text x="80.0" y="47.0" text-anchor="end" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">100%</text><text x="90.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">0</text><text x="215.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">25</text><text x="340.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">50</text><text x="465.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">75</text><text x="590.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">100</text><text x="715.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">125</text><text x="840.0" y="354.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">150</text><text x="465.0" y="378.0" text-anchor="middle" fill="var(--muted)" font-size="13" font-weight="400" font-family="var(--sans)">VC-dimension of the rule family, 2k</text><line x1="90.0" y1="282.0" x2="840.0" y2="282.0" stroke="var(--bad)" stroke-width="2.5" /><polyline fill="none" stroke="var(--s0)" stroke-width="2.5" points="100.0,244.3 110.0,228.0 140.0,197.2 190.0,166.1 340.0,114.5 590.0,65.8 840.0,42.0"/><circle cx="100.0" cy="244.3" r="5" fill="var(--s0)"/><circle cx="110.0" cy="228.0" r="5" fill="var(--s0)"/><circle cx="140.0" cy="197.2" r="5" fill="var(--s0)"/><circle cx="190.0" cy="166.1" r="5" fill="var(--s0)"/><circle cx="340.0" cy="114.5" r="5" fill="var(--s0)"/><circle cx="590.0" cy="65.8" r="5" fill="var(--s0)"/><circle cx="840.0" cy="42.0" r="5" fill="var(--s0)"/><text x="350.0" y="130.8" text-anchor="start" fill="var(--s0)" font-size="14" font-weight="600" font-family="var(--sans)">in sample</text><text x="840.0" y="272.4" text-anchor="end" fill="var(--bad)" font-size="14" font-weight="600" font-family="var(--sans)">out of sample</text></svg></div><figcaption><b>Fig. 4 — Skill from nothing.</b> The best rule's hit rate on 250 coin flips, averaged over 200 runs. Every point above the red line is capacity mistaken for skill.</figcaption></figure>
+  <div class="lab" id="lab-c2"><div class="notes"><h3><span class="n">C2</span>Backtesting a Coin</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>A rule that is long when one signal lies in any of <i>k</i> bands has VC-dimension 2<i>k</i>. Give it 250 days of coin flips and keep the best rule. <code>.vc.fit</code> finds that best exactly, in one scan: state <i>j</i> is the number of band edges crossed, and <code>maxs</code> is the choice to cross more.</p>
+    <p class="notice">Average in-sample hit rate over 200 years of coin flips: 58% with one band, 68% with five, 74% with ten, 95% with fifty. Out of sample, all are 50%. The gap is capacity, and nothing else.</p></div>
+    <div class="cmds"><div class="code"><pre>q)hit:{[k] avg{[k;i] .vc.fit[k;250?2]%250}[k]each til 200}
+q)hit each 1 5 10 25 50              / about
+0.58 0.68 0.74 0.85 0.95</pre></div></div></div>
+  <div class="lab" id="lab-c3"><div class="notes"><h3><span class="n">C3</span>How Many Days?</h3><div class="where">Run in <span class="tag tsh">Q</span></div>
+    <p>Theorem 5 as a planning tool. Ask that, with 95% confidence, <i>no</i> rule in the family has a hit rate more than ten points from its backtest. How many independent observations does that take?</p>
+    <p class="notice">To the next thousand: VC-dimension 1 needs 12,000; 3 needs 29,000; 11 (ten signals and an intercept) needs 97,000. In days that is centuries. The constants are pessimistic, but the shape is not: the data needed grows with <i>d</i>, so a family has to be small before its backtest is seen.</p></div>
+    <div class="cmds"><div class="code"><pre>q)m:1000*1+til 200
+q)need:{[d] first m where 0.05>=.vc.gen[;d;0.1]each m}
+q)need each 1 3 11
+12000 29000 97000</pre></div></div></div>
+</section>
+
+<section class="part" id="source">
+  <h2>The Source</h2>
+  <div class="srcfiles">
+  <details class="srcfile" id="src-vc"><summary><span class="fn">vc.q</span><span class="role">shattering, elimination, networks, counting</span></summary><div class="body"><div class="code"><pre>/ vc.q - shattering and VC-dimension as algebra over F2, in plain q
+/ a class is a list of distinct 0/1 rows: one row per hypothesis, one column per point
+
+/ ---- shattering, by definition
+.vc.bits:{(x#2)vs/:til prd x#2}                          / all of F2^x, one row per vector
+.vc.sub:{s:where each 1=.vc.bits x; s iasc count each s}  / subsets of til x, smallest first
+.vc.shat:{[F;S] (count distinct F[;S])=prd count[S]#2}    / every pattern on S?
+.vc.sh:{[F] s:.vc.sub count F 0; s where .vc.shat[F]each s}
+.vc.dim:{[F] max count each .vc.sh F}                     / the VC-dimension
+
+/ ---- the algebra: elimination over F2, where addition is &lt;&gt;
+.vc.red:{[B;v] {[v;b] $[v b?1b;v&lt;&gt;b;v]}/[v;B]}            / reduce v by the basis B
+.vc.ext:{[B;v] w:.vc.red[B;v]; $[any w;B,enlist w;B]}     / extend B if v is new
+.vc.mono:{[F;S] all each 1=F[;S]}                         / the monomial x_S, evaluated on F
+.vc.std:{[F] s:.vc.sub count F 0;                         / the standard monomials
+  s where 0&lt;deltas count each .vc.ext\[();.vc.mono[F]each s]}
+.vc.shift:{[F;g] (F+\:g)mod 2}                            / translate the class by g
+.vc.span:{[G] distinct"j"$(("f"$.vc.bits count G)mmu"f"$G)mod 2}   / a linear code
+
+/ ---- classes
+.vc.thr:{[m] "j"$til[m]&gt;=/:til 1+m}                       / thresholds on m points
+.vc.ivl:{[m] distinct raze til[1+m]{[m;i;j]"j"$(til[m]&gt;=i)&amp;til[m]&lt;j}[m]/:\:til 1+m}
+.vc.half:{[n] X:"f"$1,'.vc.bits n;                        / one unit, on the corners of a cube
+  w:(cross/)(1+n)#enlist -3+til 7;
+  distinct"j"$0&lt;(w-\:0.5*0=til 1+n)mmu flip X}
+.vc.net2:{[H] g:.vc.half 2;                               / two hidden units, one output
+  distinct raze raze H{[g;a;b] g@\:b+2*a}[g]/:\:H}
+
+/ ---- counting
+.vc.binom:{[n;k] $[k&gt;n;0f;prd(1f+n-k-til k)%1+til k]}
+.vc.sauer:{[m;d] sum .vc.binom[m]each til 1+d}            / most traces at VC-dimension d
+.vc.cover:{[m;d] 2*sum .vc.binom[m-1]each til d}          / traces of linear rules, d features
+.vc.fluke:{[m;d] 1f&amp;.vc.cover[m;d]%2 xexp m}              / P(some linear rule fits m coin flips)
+.vc.gen:{[m;d;e] 1f&amp;4*.vc.sauer[2*m;d]*exp neg m*e*e%8}   / bound on P(gap&gt;e)
+.vc.net:{[W;N] 2*W*2 xlog N*exp 1}                        / VC bound: W weights, N threshold units
+
+/ ---- one rule family on one signal: 1 inside at most k intervals, VC-dimension 2k
+.vc.fit:{[k;y] p:(til 1+2*k)mod 2;                        / most labels y matched, by one scan
+  max{[p;b;v](maxs b)+v=p}[p]/[count[p]#0;y]}
+
+/ ---- one parameter, infinite VC-dimension: sin(w*x)&gt;0 at x = 0.1 0.01 0.001 ...
+.vc.sinw:{[y] acos[-1]*1+sum(1-y)*10 xexp 1+til count y}
+.vc.sinf:{[m;w] "j"$0&lt;sin w*10 xexp neg 1+til m}</pre></div></div></details>
+  <details class="srcfile" id="src-dump"><summary><span class="fn">dump.q</span><span class="role">the unit tests</span></summary><div class="body"><div class="code"><pre>/ dump.q - unit tests for vc.q: q dump.q, then read dumpResults.txt
+\l vc.q
+.t.L:()
+.t.out:{.t.L,:enlist x; -1 x;}
+.t.run:{[nm;f] r:@[f;::;{"error: ",x}];
+  .t.out $[1b~r;"pass  ";"FAIL  "],nm,$[1b~r;"";"   got ",-3!r];}
+.t.near:{[a;b] 1e-6&gt;abs a-b}
+
+.t.run["bits 3: eight vectors";{8=count distinct .vc.bits 3}]
+.t.run["sub 4: 16 subsets, smallest first";{(16=count s)&amp;(til 0)~first s:.vc.sub 4}]
+.t.run["A1 thresholds: VC 1";{1=.vc.dim .vc.thr 5}]
+.t.run["A1 intervals: 16 traces, VC 2";{F:.vc.ivl 5; 16 2~(count F;.vc.dim F)}]
+.t.run["A2 intervals: standard = shattered";{F:.vc.ivl 5; (.vc.std F)~.vc.sh F}]
+.t.run["A2 unit on the square: 14 traces, 14 standard, 15 shattered";{F:.vc.half 2; 14 14 15~(count F;count .vc.std F;count .vc.sh F)}]
+.t.run["A2 fifty random classes: |std|=|F|, std inside sh";{
+  all{F:distinct 12 5#60?2; s:.vc.std F; h:.vc.sh F; (count[F]=count s)&amp;all{any y~\:x}[;h]each s}each til 50}]
+.t.run["A3 translation: same shattered sets";{F:.vc.ivl 5; all{[F;g](.vc.sh F)~.vc.sh .vc.shift[F;g]}[F]each .vc.bits 5}]
+.t.run["A3 Hamming code: 16 words, VC 4, 92 shattered";{
+  F:.vc.span(1 0 0 0 1 1 0;0 1 0 0 1 0 1;0 0 1 0 0 1 1;0 0 0 1 1 1 1); 16 4 92~(count F;.vc.dim F;count .vc.sh F)}]
+.t.run["B1 unit on the cube: 104 traces, VC 4";{F:.vc.half 3; 104 4~(count F;.vc.dim F)}]
+.t.run["B1 net on the square: all 16, VC 4";{F:.vc.net2 .vc.half 2; 16 4~(count F;.vc.dim F)}]
+.t.run["B1 XOR: the net has it, the unit does not";{H:.vc.half 2; 01b~(any H~\:0 1 1 0;any(.vc.net2 H)~\:0 1 1 0)}]
+.t.run["B1 net on the cube: 254 traces, VC 7";{F:.vc.net2 .vc.half 3; 254 7~(count F;.vc.dim F)}]
+.t.run["B1 net on the cube: what it misses is parity";{P:(sum each .vc.bits 3)mod 2; not any(.vc.net2 .vc.half 3)~\:P}]
+.t.run["B2 sine: all 256 labellings of 8 points";{all{x~.vc.sinf[8;.vc.sinw x]}each .vc.bits 8}]
+.t.run["B3 sauer[5;2] = 16";{.t.near[16;.vc.sauer[5;2]]}]
+.t.run["C1 cover: 8 points, 3 features = 58";{.t.near[58;.vc.cover[8;3]]}]
+.t.run["C1 fluke: one half at m=2d";{all .t.near[0.5;.vc.fluke'[20 60 200;10 30 100]]}]
+.t.run["C2 fit: shatters 2k points";{all{4=.vc.fit[2;x]}each .vc.bits 4}]
+.t.run["C2 fit: alternating 5 points beat k=2";{4=.vc.fit[2;1 0 1 0 1]}]
+.t.out "C2 in-sample hit rate, 250 coin flips, k=1 2 5 10 25 50: ",-3!{avg{.vc.fit[x;250?2]%250}each 100#x}each 1 2 5 10 25 50
+.t.out "C3 days for P(gap&gt;0.1)&lt;=0.05, VC 1 3 11: ",-3!{[d] m:1000*1+til 200; first m where 0.05&gt;=.vc.gen[;d;0.1]each m}each 1 3 11
+`:dumpResults.txt 0: .t.L
+exit 0</pre></div></div></details>
+  </div>
+</section>
+
+<section class="part" id="references">
+  <h2>References &amp; Further Reading</h2>
+  <div class="refs"><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Vapnik, V. N., &amp; Chervonenkis, A. Ya. (1971).</span> On the Uniform Convergence of Relative Frequencies of Events to Their Probabilities. <i>Theory of Probability and Its Applications</i>, 16(2).<p>The origin: the growth function, its dichotomy and Theorem 5.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Sauer, N. (1972).</span> On the Density of Families of Sets. <i>Journal of Combinatorial Theory A</i>, 13.<p>The lemma, found independently by Shelah, and by Vapnik and Chervonenkis.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Anstee, R., Rónyai, L., &amp; Sali, A. (2002).</span> <a href="https://doi.org/10.1007/s003730200003">Shattering News</a>. <i>Graphs and Combinatorics</i>, 18, 59–73.<p>Order-shattered sets, and their reading through Gröbner bases.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Mészáros, T., &amp; Rónyai, L. (2019).</span> <a href="https://arxiv.org/abs/1908.03045">Standard Monomials and Extremal Point Sets</a>.<p>Standard monomials and shattering. Intervals (Lab A2), where the two agree, are an extremal class.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Dudley, R. M. (1978).</span> Central Limit Theorems for Empirical Measures. <i>Annals of Probability</i>, 6(6).<p>Theorem 3.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Cover, T. M. (1965).</span> Geometrical and Statistical Properties of Systems of Linear Inequalities. <i>IEEE Transactions on Electronic Computers</i>, EC-14.<p>The count in Lab C1.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Warren, H. E. (1968).</span> Lower Bounds for Approximation by Nonlinear Manifolds. <i>Transactions of the AMS</i>, 133.<p>Sign patterns of polynomials.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Baum, E. B., &amp; Haussler, D. (1989).</span> What Size Net Gives Valid Generalization? <i>Neural Computation</i>, 1(1).<p>Theorem 4.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Blumer, A., Ehrenfeucht, A., Haussler, D., &amp; Warmuth, M. (1989).</span> Learnability and the Vapnik–Chervonenkis Dimension. <i>Journal of the ACM</i>, 36(4).<p>Learnable if and only if the VC-dimension is finite.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Karpinski, M., &amp; Macintyre, A. (1997).</span> Polynomial Bounds for VC Dimension of Sigmoidal and General Pfaffian Neural Networks. <i>Journal of Computer and System Sciences</i>, 54(1).<p>Sigmoid networks have finite VC-dimension.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Bartlett, P. L., Harvey, N., Liaw, C., &amp; Mehrabian, A. (2019).</span> <a href="https://www.jmlr.org/papers/v20/17-612.html">Nearly-tight VC-dimension and Pseudodimension Bounds for Piecewise Linear Neural Networks</a>. <i>JMLR</i>, 20(63).<p>The ReLU row of the table.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Zhang, C., Bengio, S., Hardt, M., Recht, B., &amp; Vinyals, O. (2017).</span> <a href="https://arxiv.org/abs/1611.03530">Understanding Deep Learning Requires Rethinking Generalization</a>. <i>ICLR</i>.<p>The strongest case against reading too much into this theory.</p></div></div><div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Yu, B. (1994).</span> Rates of Convergence for Empirical Processes of Stationary Mixing Sequences. <i>Annals of Probability</i>, 22(1).<p>Dependent data.</p></div></div><div class="refitem"><span class="rtag">book</span><div><span style="color:var(--fg);font-weight:600">Shalev-Shwartz, S., &amp; Ben-David, S. (2014).</span> <i>Understanding Machine Learning</i>. Cambridge University Press.<p>The textbook; chapters 5 and 6 are Theorems 5 and 6.</p></div></div></div>
+</section>
+<footer><span class="ok">Shattering</span> — Vapnik–Chervonenkis theory in q: a ring that counts, a group that averages, and a network that learns only if its VC-dimension is finite.</footer>
+</div>
+<a class="totop" href="#contents">↑ Contents</a>
+<script>
+window.MathJax={loader:{load:['[tex]/html']},tex:{packages:{'[+]':['html']},inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','style','textarea','pre','code']},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" defer></script>
+<script>
+(function(){
+  var root=document.documentElement, btn=document.getElementById('themebtn'), order=['auto','light','dark'];
+  function get(){try{return localStorage.getItem('vc-theme')||'auto'}catch(e){return 'auto'}}
+  function apply(t){ if(t==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',t)} if(btn)btn.textContent='Theme: '+t; }
+  var cur=get(); if(cur!=='auto')apply(cur);
+  if(btn)btn.addEventListener('click',function(){cur=order[(order.indexOf(cur)+1)%3];apply(cur);try{localStorage.setItem('vc-theme',cur)}catch(e){}});
+  var eb=document.getElementById('expandbtn');
+  if(eb)eb.addEventListener('click',function(){var d=document.querySelectorAll('details.srcfile'),open=eb.textContent.indexOf('Expand')===0;
+    for(var i=0;i<d.length;i++)d[i].open=open; eb.textContent=open?'Collapse all files':'Expand all files';});
+})();
+</script>
+<script>
+/* q syntax highlighting: keywords from the q language files, minus this stack's column names */
+(function(){
+  var KW=new Set("abs acos aj aj0 ajf ajf0 all and any asc asin asof atan attr avg avgs bin by ceiling cols cor cos count cov cross csv cut delete deltas desc dev differ distinct div do dsave each ej ema enlist eval except exec exit exp fby fills first fkeys flip floor from get getenv group gtime hclose hcount hdel hopen hsym iasc idesc if ij ijf in insert inter inv key keys last like lj load log lower lsq ltime ltrim mavg max maxs mcount md5 mdev med meta min mins mmax mmin mmu mod msum neg next not null or over parse peach pj plist prd prds prev prior rand rank ratios raze read0 read1 reciprocal reval reverse rload rotate rsave rtrim save scan scov sdev select set setenv show signum sin sqrt ss ssr sublist sum sums sv svar system tables tan til trim type uj ujf ungroup union update upper upsert value var view views vs wavg where while within wj wj1 wsum ww xasc xbar xcol xcols xdesc xexp xgroup xkey xlog xprev xrank".split(" "));
+  var RE=/("(?:\\.|[^"\\])*")|((?:^|(?<=[ \t]))\/(?![:\\]).*)|(^q\)+)|(`[\w.:\/]*)|((?<![\w`])\.[A-Za-z]\w*(?:\.\w+)*)|((?<![\w.`])-?\d[\w:.]*)|((?<![\w.`])[a-z]\w*)|(^\\\w*)/gm;
+  var CLS=[null,"s","c","p","y","z","d","k","z"];
+  function hl(node){
+    var t=node.nodeValue, out=document.createDocumentFragment(), last=0, m, hit=false; RE.lastIndex=0;
+    while((m=RE.exec(t))){
+      var g=1; while(g<CLS.length && m[g]===undefined) g++;
+      if(g===7 && !KW.has(m[0])) continue;
+      if(m.index>last) out.appendChild(document.createTextNode(t.slice(last,m.index)));
+      var sp=document.createElement("span"); sp.className=CLS[g]; sp.textContent=m[0]; out.appendChild(sp);
+      last=m.index+m[0].length; hit=true;
+      if(m[0].length===0) RE.lastIndex++;
+    }
+    if(!hit) return;
+    if(last<t.length) out.appendChild(document.createTextNode(t.slice(last)));
+    node.parentNode.replaceChild(out,node);
+  }
+  document.querySelectorAll(".code pre").forEach(function(pre){
+    if(pre.dataset.lang) return;   /* C, shell and Python are not q */
+    var first=pre.textContent.replace(/^\s+/,"").split("\n")[0];
+    if(/^(#!|---|mkdir|\$ |exec-tca-stack\/|cd |git |printf )/.test(first)) return;
+    var w=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode.closest(".c,.s,.k,.y,.z,.d,.p")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}});
+    var ns=[]; while(w.nextNode()) ns.push(w.currentNode); ns.forEach(hl);
+  });
+})();
+</script>
+<script>
+document.documentElement.lang='en';
+document.querySelectorAll('.code').forEach(function(box){ if(box.closest('.pc')) return;
+  var b=document.createElement('button');b.type='button';b.textContent='Copy';box.appendChild(b);
+  b.addEventListener('click',function(){
+    var pre=box.querySelector('pre'),t=pre.innerText;
+    var done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1400)};
+    var sel=function(){var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'};
+    try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
+  });
+});
+</script>
+<script>
+/* draw the arrows from each label's dot to its term, once MathJax has typeset */
+function drawEq(){document.querySelectorAll('.eqfig').forEach(function(f,k){
+  var s=f.querySelector('.eqarrows'),R=f.getBoundingClientRect(),o='',id='eqa'+k;
+  s.setAttribute('viewBox','0 0 '+R.width+' '+R.height);
+  f.querySelectorAll('.eql').forEach(function(l){            /* dots above sit right of their term, dots below left */
+    var t=f.querySelector('.'+l.dataset.t),c=l.querySelector('i'); if(!t||!c) return;
+    l.style.left='0px'; var a=c.getBoundingClientRect(),b=t.getBoundingClientRect();
+    l.style.left=(b.left+b.width/2+(l.closest('.top')?36:-36)-(a.left+a.width/2))+'px'; var lb=l.getBoundingClientRect(); if(lb.left<R.left) l.style.left=(parseFloat(l.style.left)+R.left-lb.left)+'px'; if(lb.right>R.right) l.style.left=(parseFloat(l.style.left)-(lb.right-R.right))+'px';});
+  f.querySelectorAll('.eql').forEach(function(l){
+    var t=f.querySelector('.'+l.dataset.t),c=l.querySelector('i'); if(!t||!c) return;
+    var a=c.getBoundingClientRect(),b=t.getBoundingClientRect(),up=!!l.closest('.top');
+    var x1=a.left+a.width/2-R.left,x2=b.left+b.width/2-R.left;
+    var y1=up?a.bottom-R.top:a.top-R.top, y2=up?b.top-R.top-3:b.bottom-R.top+3, m=(y1+y2)/2;
+    o+='<path d="M'+x1+' '+y1+' C'+x1+' '+m+','+x2+' '+m+','+x2+' '+y2+'" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#'+id+')"/>';});
+  s.innerHTML='<defs><marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>'+o;});}
+(function w(){ if(window.MathJax&&MathJax.startup&&MathJax.startup.promise){ MathJax.startup.promise.then(drawEq);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){setTimeout(drawEq,50)}); } else setTimeout(w,100); })();
+window.addEventListener('resize',drawEq);
+document.querySelectorAll('.eqmath').forEach(function(m){m.addEventListener('scroll',drawEq)});
+</script>
+<script>
+/* Python: the q highlighter above skips data-lang blocks; this colours data-lang="py" with the same classes */
+(function(){
+  var KW=new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+  var BI=new Set("abs all any bool dict enumerate float int len list max min open print range round set sorted str sum tuple zip isinstance getattr".split(" "));
+  var MOD=new Set("np pd kx pm az stats os".split(" "));
+  var RE=/([rbfRBF]{0,2}"""[\s\S]*?"""|[rbfRBF]{0,2}'''[\s\S]*?'''|[rbfRBF]{0,2}"(?:\\.|[^"\\\n])*"|[rbfRBF]{0,2}'(?:\\.|[^'\\\n])*')|(#.*)|((?<![\w.])\d[\d_]*(?:\.\d*)?(?:[eE][-+]?\d+)?)|((?<![\w.])[A-Za-z_]\w*)/g;
+  document.querySelectorAll('.code pre[data-lang="py"]').forEach(function(pre){
+    var t=pre.textContent, out=document.createDocumentFragment(), last=0, m; RE.lastIndex=0;
+    while((m=RE.exec(t))){
+      var cls=null, w=m[0];
+      if(m[1]!==undefined) cls="s"; else if(m[2]!==undefined) cls="c"; else if(m[3]!==undefined) cls="d";
+      else if(KW.has(w)) cls="k"; else if(BI.has(w)) cls="y"; else if(MOD.has(w)) cls="z";
+      if(!cls) continue;
+      if(m.index>last) out.appendChild(document.createTextNode(t.slice(last,m.index)));
+      var sp=document.createElement("span"); sp.className=cls; sp.textContent=w; out.appendChild(sp);
+      last=m.index+w.length;
+    }
+    if(last<t.length) out.appendChild(document.createTextNode(t.slice(last)));
+    pre.textContent=""; pre.appendChild(out);
+  });
+})();
+</script>
+</body></html>
