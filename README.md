@@ -1,4 +1,4 @@
-# Shattering — Vapnik–Chervonenkis Theory in q/KDB+
+# Vapnik–Chervonenkis Theory — VC-Dimension in q/KDB+
 
 Why VC-dimension decides what a neural network can learn, proved with abstract algebra
 (a quotient ring over F2, and the group (Z/2)^m) and checked in plain q.
